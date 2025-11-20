@@ -1,0 +1,136 @@
+---
+# Cilium Values - Fixed Configuration for Flow Observation
+# Apply with: helm upgrade cilium cilium/cilium -n kube-system -f this-file.yaml
+
+fullnameOverride: cilium
+
+k8sServiceHost: localhost
+k8sServicePort: 7445
+
+operator:
+  enabled: true
+  rollOutPods: true
+  replicas: 1
+  prometheus:
+    enabled: false
+  nodeSelector:
+    node-role.kubernetes.io/control-plane: ""
+  tolerations:
+    - operator: Exists
+      effect: NoSchedule
+
+ipam:
+  mode: kubernetes
+
+kubeProxyReplacement: true
+enableK8sEndpointSlice: true
+localRedirectPolicy: true
+
+tunnelProtocol: vxlan
+routingMode: tunnel
+
+# CRITICAL FIX: Monitor all devices, not just eth+
+# Service flows happen on cilium_vxlan, cilium_host, lxc* interfaces
+# Setting to empty array monitors ALL interfaces
+devices: []
+
+k8s:
+  requireIPv4PodCIDR: true
+
+cgroup:
+  autoMount:
+    enabled: false
+  hostRoot: /sys/fs/cgroup
+
+securityContext:
+  capabilities:
+    ciliumAgent:
+      - CHOWN
+      - KILL
+      - NET_ADMIN
+      - NET_RAW
+      - IPC_LOCK
+      - SYS_ADMIN
+      - SYS_RESOURCE
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    cleanCiliumState:
+      - NET_ADMIN
+      - SYS_ADMIN
+      - SYS_RESOURCE
+
+bpf:
+  masquerade: true
+
+ipv4:
+  enabled: true
+
+ipv6:
+  enabled: false
+
+hostServices:
+  enabled: true
+
+hostPort:
+  enabled: true
+
+nodePort:
+  enabled: true
+
+externalIPs:
+  enabled: true
+
+hostFirewall:
+  enabled: false
+
+ingressController:
+  enabled: false
+
+# Hubble Configuration - FIXED
+hubble:
+  enabled: true
+
+  # CRITICAL: Increase buffer size from 4095 to 32768
+  flowBufferSize: 32768
+
+  # Try with true (skip unknown cgroup IDs)
+  skipUnknownCGroupIDs: true
+
+  metrics:
+    enableOpenMetrics: false
+    enabled:
+      - dns:query;ignoreAAAA
+      - drop
+      - tcp
+      - flow
+      - icmp
+      - http
+
+  relay:
+    enabled: true
+
+  ui:
+    enabled: true
+    ingress:
+      enabled: true
+      annotations:
+        traefik.ingress.kubernetes.io/router.entrypoints: websecure-admin
+      hosts:
+        - hubble.mgmt.internal.m11s.io
+      tls:
+        - secretName: wildcard-mgmt-internal-m11s-io-tls
+          hosts:
+            - hubble.mgmt.internal.m11s.io
+
+prometheus:
+  enabled: true
+
+resources:
+  limits:
+    cpu: 2
+    memory: 2Gi
+  requests:
+    cpu: 100m
+    memory: 128Mi
