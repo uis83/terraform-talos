@@ -1,0 +1,178 @@
+---
+# Cilium Configuration with Hubble - Schema Defaults Fixed
+# This configuration addresses schema default mismatches and fixes flow validation issues
+
+fullnameOverride: cilium
+
+k8sServiceHost: localhost
+k8sServicePort: 7445
+
+operator:
+  enabled: true
+  rollOutPods: true
+  replicas: 1
+  prometheus:
+    enabled: false
+  nodeSelector:
+    node-role.kubernetes.io/control-plane: ""
+  tolerations:
+    - operator: Exists
+      effect: NoSchedule
+
+identityAllocationMode: crd
+kubeProxyReplacement: true
+enableK8sEndpointSlice: true
+localRedirectPolicy: true
+
+tunnelProtocol: vxlan
+routingMode: tunnel
+
+devices: [eth+]
+
+ipam:
+  mode: kubernetes
+
+k8s:
+  requireIPv4PodCIDR: true
+
+cgroup:
+  autoMount:
+    enabled: false
+  hostRoot: /sys/fs/cgroup
+
+securityContext:
+  capabilities:
+    ciliumAgent:
+      - CHOWN
+      - KILL
+      - NET_ADMIN
+      - NET_RAW
+      - IPC_LOCK
+      - SYS_ADMIN
+      - SYS_RESOURCE
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    cleanCiliumState:
+      - NET_ADMIN
+      - SYS_ADMIN
+      - SYS_RESOURCE
+
+bpf:
+  masquerade: true
+
+ipv4:
+  enabled: true
+
+ipv6:
+  enabled: false
+
+hostServices:
+  enabled: true
+
+hostPort:
+  enabled: true
+
+nodePort:
+  enabled: true
+
+externalIPs:
+  enabled: true
+
+hostFirewall:
+  enabled: false
+
+ingressController:
+  enabled: false
+
+# Hubble Configuration - Fixes for Connectivity Test Failures
+hubble:
+  enabled: true
+
+  # CRITICAL FIX: Increase flow buffer size
+  # Default is 4095 which fills up immediately causing flow validation failures
+  # Cilium status showed: "Current/Max Flows: 4095/4095 (100.00%)"
+  # When buffer is full, old flows are evicted and connectivity tests fail
+  # Recommendation: 16384 for small clusters, 32768+ for larger clusters
+  flowBufferSize: 16384
+
+  # skipUnknownCGroupIDs - default is true, but doesn't affect the current issue
+  # The real issue is the flow buffer size, not cgroup ID filtering
+  skipUnknownCGroupIDs: true
+
+  # Metrics configuration
+  metrics:
+    enableOpenMetrics: false
+    enabled:
+      - dns:query;ignoreAAAA
+      - drop
+      - tcp
+      - flow
+      - icmp
+      - http
+
+    # Service monitors for Prometheus
+    serviceMonitor:
+      enabled: false
+
+    # Dashboards
+    dashboards:
+      enabled: false
+
+  # Relay configuration
+  relay:
+    enabled: true
+
+    # Prometheus settings for relay
+    prometheus:
+      enabled: true
+
+    # Resources for relay
+    resources:
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+      requests:
+        cpu: 100m
+        memory: 64Mi
+
+  # Hubble UI
+  ui:
+    enabled: true
+
+    # Ingress configuration
+    ingress:
+      enabled: true
+      annotations:
+        traefik.ingress.kubernetes.io/router.entrypoints: websecure-admin
+      hosts:
+        - hubble.mgmt.internal.m11s.io
+      tls:
+        - secretName: wildcard-mgmt-internal-m11s-io-tls
+          hosts:
+            - hubble.mgmt.internal.m11s.io
+
+    # Resources for UI
+    resources:
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+      requests:
+        cpu: 100m
+        memory: 64Mi
+
+# Prometheus metrics
+prometheus:
+  enabled: true
+  serviceMonitor:
+    enabled: false
+
+# Resource limits
+resources:
+  limits:
+    cpu: 2
+    memory: 2Gi
+  requests:
+    cpu: 100m
+    memory: 128Mi
